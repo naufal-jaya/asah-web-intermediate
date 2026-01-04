@@ -4,6 +4,8 @@
     <meta http-equiv="Content-Type" content="text/html;charset=UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="shortcut icon" href="/favicon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#2196f3" />
     <title>App</title>
 
     <script type="module" src="/scripts/index.js"></script>
@@ -11,11 +13,22 @@
   <body>
     <header>
       <div class="main-header container">
-        <a class="brand-name" href="#/">App</a>
+        <a class="brand-name" href="#/">O(∩_∩)O</a>
 
         <nav id="navigation-drawer" class="navigation-drawer">
           <ul id="nav-list" class="nav-list">
+            <button id="togglePush" class="btn-secondary">
+              <img
+                id="pushIcon"
+                src=""
+                alt="Toggle Push Notification"
+                width="24"
+                height="24"
+              />
+            </button>
+
             <li><a href="#/">Beranda</a></li>
+            <li><a href="#/favorites">Favorites</a></li>
             <li><a href="#/about">About</a></li>
             <button id="logoutButton" class="btn-logout hidden">Logout</button>
           </ul>

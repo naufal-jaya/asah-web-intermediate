@@ -1,24 +1,35 @@
 import HomePresenter from "../../presenters/home-presenter";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { renderStoryList } from "../../views/story-list-view";
 
 export default class HomePage {
   constructor() {
     this.presenter = new HomePresenter({ view: this });
+    this._map = null;
+
+    this.isExpanded = false;
   }
 
   async render() {
+        console.log("EXPANDED?", this.isExpanded);
+
     return `
     <section class="container">
       <div class="home-header">
         <h1>Home Page</h1>
-
-        <a href="#/add-story" class="btn-add-story">
-          + Tambah Story
-        </a>
+        <a href="#/add-story" class="btn-add-story">+ Tambah Story</a>
       </div>
 
       <div id="storyList"></div>
+
+      <div id="collapseWrapper" class="collapse-wrapper is-hidden">
+        <button id="collapseBtn" class="btn-expand">
+          ∧ Lihat lebih sedikit
+        </button>
+      </div>
+
+
       <div id="map" style="height:300px"></div>
     </section>
   `;
@@ -49,59 +60,143 @@ export default class HomePage {
     document.querySelector("#logout")?.addEventListener("click", () => {
       this.presenter.handleLogout();
     });
+
+
+    document
+      .querySelector("#collapseBtn")
+      ?.addEventListener("click", () => this._collapseStories());
+  }
+
+  _expandStories() {
+    this.isExpanded = true;
+
+    const container = document.querySelector("#storyList");
+    container.innerHTML = "";
+
+    renderStoryList({
+      container,
+      stories: this._allStories.slice(0, 24),
+      showFavorite: true,
+      onFavoriteClick: (story) => {
+        this.presenter.toggleFavorite(story);
+      },
+    });
+
+    document.querySelector("#collapseWrapper").classList.remove("is-hidden");
+  }
+
+  _collapseStories() {
+    this.isExpanded = false;
+
+    document.querySelector("#collapseWrapper").classList.add("is-hidden");
+
+    this.showInitialStories(this._allStories);
+  }
+
+  showInitialStories(stories) {
+    this._allStories = stories;
+
+    const initialStories = stories.slice(0, 6);
+    this._renderStoriesWithOverlay(initialStories);
+  }
+
+  _renderStoriesWithOverlay(stories) {
+    const container = document.querySelector("#storyList");
+
+    renderStoryList({
+      container,
+      stories,
+      showFavorite: true,
+      onFavoriteClick: (story) => {
+        this.presenter.toggleFavorite(story);
+      },
+    });
+
+    if (!this.isExpanded) {
+      requestAnimationFrame(() => {
+        const firstCard = container.querySelector("article");
+        if (!firstCard) return;
+
+        const cardHeight = firstCard.offsetHeight;
+        const gap = 16; // SAMAKAN DENGAN CSS gap
+
+        container.insertAdjacentHTML(
+          "beforeend",
+          `
+        <div
+          class="story-overlay-row"
+          style="
+            top: ${cardHeight + gap}px;
+            height: ${cardHeight}px;
+          "
+        >
+          <button class="btn-expand">
+            Lihat story lain
+          </button>
+        </div>
+        `
+        );
+
+        document
+          .querySelector(".btn-expand")
+          .addEventListener("click", () => this._expandStories());
+      });
+    }
+  }
+
+  _expandStories() {
+    this.isExpanded = true;
+
+    const expandedStories = this._allStories.slice(0, 24);
+
+    const container = document.querySelector("#storyList");
+    container.innerHTML = "";
+
+    renderStoryList({
+      container,
+      stories: expandedStories,
+      showFavorite: true,
+      onFavoriteClick: (story) => {
+        this.presenter.toggleFavorite(story);
+      },
+    });
   }
 
   showStories(stories) {
     const container = document.querySelector("#storyList");
-    const MAX_LENGTH = 200;
 
-    container.innerHTML = stories
-      .map((story, index) => {
-        const isLong = story.description.length > MAX_LENGTH;
-        const shortText = story.description.slice(0, MAX_LENGTH);
+    renderStoryList({
+      container,
+      stories,
+      showFavorite: true,
+      onFavoriteClick: (story) => {
+        this.presenter.toggleFavorite(story);
+      },
+    });
+  }
 
-        const date = new Date(story.createdAt).toLocaleDateString("id-ID", {
-          day: "numeric",
-          month: "long",
-          year: "numeric",
-        });
+  _initFavoriteButtons(stories) {
+    document.querySelectorAll(".btn-fav").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.id;
+        const story = stories.find((s) => s.id === id);
 
-        return `
-        <article class="story-item" data-id="${story.id}">
-          <img
-            src="${story.photoUrl}"
-            alt="Foto cerita oleh ${story.name}"
-          />
+        this.presenter.toggleFavorite(story);
+      });
+    });
+  }
 
-          <h2>
-            ${story.name}
-            <span class="story-date">• ${date}</span>
-          </h2>
+  updateFavoriteUI(storyId, isFavorite) {
+    const btn = document.querySelector(`.btn-fav[data-id="${storyId}"]`);
+    if (!btn) return;
 
-          <p
-            class="story-desc"
-            id="desc-${index}"
-            data-full="${story.description}"
-            data-short="${shortText}"
-            data-expanded="false"
-          >
-            ${isLong ? shortText + "..." : story.description}
-          </p>
-
-          ${
-            isLong
-              ? `<button class="read-more" data-index="${index}">
-                  Baca selengkapnya
-                </button>`
-              : ""
-          }
-        </article>
-      `;
-      })
-      .join("");
+    btn.textContent = isFavorite ? "🐣" : "🥚";
   }
 
   showMap(stories) {
+    if (this._map) return;
+    console.log("showMap called");
+
     this.map = L.map("map").setView([0, 0], 2);
 
     this.baseLayers = this.createBaseLayers();

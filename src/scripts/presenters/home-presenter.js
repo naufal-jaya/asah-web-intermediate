@@ -1,5 +1,6 @@
 import AuthModel from "../data/auth-model";
 import StoryModel from "../data/story-model";
+import { addFavorite, deleteFavorite, getAllFavorites } from "../utils/db";
 
 export default class HomePresenter {
   constructor({ view }) {
@@ -8,10 +9,18 @@ export default class HomePresenter {
 
   async loadStories() {
     const result = await StoryModel.getStories();
+    const favorites = await getAllFavorites();
+
+    const favoriteMap = new Map(favorites.map((story) => [story.id, true]));
 
     if (!result.error) {
-      this.view.showStories(result.listStory.slice(0, 3));
-      this.view.showMap(result.listStory);
+      this.allStories = result.listStory.map((story) => ({
+        ...story,
+        isFavorite: favoriteMap.has(story.id),
+      }));
+
+      this.view.showInitialStories(this.allStories);
+      this.view.showMap(this.allStories);
     }
   }
 
@@ -43,5 +52,17 @@ export default class HomePresenter {
     this.view.map.setView(marker.getLatLng(), 6);
 
     this.view.activeMarker = marker;
+  }
+
+  async toggleFavorite(story) {
+    if (story.isFavorite) {
+      await deleteFavorite(story.id);
+      story.isFavorite = false;
+    } else {
+      await addFavorite(story);
+      story.isFavorite = true;
+    }
+
+    this.view.updateFavoriteUI(story.id, story.isFavorite);
   }
 }

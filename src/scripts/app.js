@@ -1,5 +1,6 @@
 import routes from "./routes/routes";
 import { getActiveRoute } from "./routes/url-parser";
+import { initPushToggle } from "./utils/push-helper";
 
 class App {
   #content = null;
@@ -64,15 +65,24 @@ class App {
       return;
     }
 
-    const page = routes[url];
-    if (!page) return;
-    this.#updateLogoutButton();
-
     document.startViewTransition(async () => {
       this.#content.innerHTML = await page.render();
       await page.afterRender();
+
+      initPushToggle();
       this.#updateLogoutButton();
     });
+
+    function updatePushIcon() {
+      const enabled = localStorage.getItem("pushEnabled") === "true";
+
+      icon.src = enabled ? ICON_ON : ICON_OFF;
+      icon.alt = enabled ? "Notifikasi aktif" : "Notifikasi nonaktif";
+    }
+
+    const page = routes[url];
+    if (!page) return;
+    this.#updateLogoutButton();
   }
 }
 
